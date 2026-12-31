@@ -9,7 +9,7 @@ import quizRoutes from './routes/quiz.routes.js';
 import { errorHandler, notFound } from './middlewares/errorHandler.js';
 
 const currentDir = path.dirname(fileURLToPath(import.meta.url));
-const publicDir = path.resolve(currentDir, '../public');
+const publicDir = path.resolve(currentDir, '../../public');
 
 export const createApp = () => {
   const app = express();

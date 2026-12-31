@@ -23,10 +23,10 @@ Node.js ES modules, Express, MongoDB, Mongoose 9, bcryptjs, JWT, and vanilla bro
 2. In PowerShell, open this project folder and copy the environment template:
 
    ```powershell
-   Copy-Item .env.example .env
+   Copy-Item backend/.env.example backend/.env
    ```
 
-3. Edit `.env`. Set `MONGODB_URI`, replace `JWT_SECRET` with a random string of at least 32 characters, and choose an `ADMIN_PASSWORD` of 10 or more characters. Keep `.env` private.
+3. Edit `backend/.env`. Set `MONGODB_URI`, replace `JWT_SECRET` with a random string of at least 32 characters, and choose an `ADMIN_PASSWORD` of 10 or more characters. Keep `.env` private.
 4. Install dependencies and seed sample data:
 
    ```powershell
@@ -37,7 +37,7 @@ Node.js ES modules, Express, MongoDB, Mongoose 9, bcryptjs, JWT, and vanilla bro
 
 5. Open `http://localhost:3000`. Health check: `http://localhost:3000/api/v1/health`.
 
-The seed command can be run again safely. It creates or updates the teacher account from the current admin values in `.env`, then upserts the demo subjects, quizzes, and lesson links.
+The seed command can be run again safely. It creates or updates the teacher account from the current admin values in `backend/.env`, then upserts the demo subjects, quizzes, and lesson links.
 
 ## Environment variables
 
@@ -85,7 +85,7 @@ All API responses use `{ "success": true, "message": "...", "data": ... }` or `{
 | GET | `/api/v1/admin/attempts` | Admin | Paginated attempt review (`quiz`, `student`, `status` filters) |
 | GET | `/api/v1/admin/attempts/:id` | Admin | Review one attempt |
 
-See [`docs/openapi.yaml`](docs/openapi.yaml) for request schemas and examples. Import [`postman/Revisa.postman_collection.json`](postman/Revisa.postman_collection.json) into Postman for manual API checks.
+See [`backend/docs/openapi.yaml`](backend/docs/openapi.yaml) for request schemas and examples. Import [`backend/postman/Revisa.postman_collection.json`](backend/postman/Revisa.postman_collection.json) into Postman for manual API checks.
 
 ### Quiz workflow
 

@@ -1,11 +1,16 @@
-import 'dotenv/config';
+import dotenv from 'dotenv';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createApp } from './index.js';
 import { connectDatabase } from './config/db.js';
 import { logger } from './utils/logger.js';
 
+const currentDir = path.dirname(fileURLToPath(import.meta.url));
+dotenv.config({ path: path.resolve(currentDir, '../.env') });
+
 const requiredEnvironment = ['MONGODB_URI', 'JWT_SECRET'];
 for (const key of requiredEnvironment) {
-  if (!process.env[key]) throw new Error(`${key} is required. Copy .env.example to .env and configure it.`);
+  if (!process.env[key]) throw new Error(`${key} is required. Copy backend/.env.example to backend/.env and configure it.`);
 }
 if (process.env.JWT_SECRET.length < 32) throw new Error('JWT_SECRET must be at least 32 characters.');
 

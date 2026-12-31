@@ -1,4 +1,6 @@
-import 'dotenv/config';
+import dotenv from 'dotenv';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import bcrypt from 'bcryptjs';
 import mongoose from 'mongoose';
 import { connectDatabase } from '../config/db.js';
@@ -8,6 +10,9 @@ import { Quiz } from '../models/quiz.model.js';
 import { VideoLink } from '../models/videoLink.model.js';
 import { logger } from './logger.js';
 import { Buffer } from 'node:buffer';
+
+const currentDir = path.dirname(fileURLToPath(import.meta.url));
+dotenv.config({ path: path.resolve(currentDir, '../../.env') });
 
 if (!process.env.ADMIN_EMAIL || !process.env.ADMIN_PASSWORD) throw new Error('ADMIN_EMAIL and ADMIN_PASSWORD must be set in .env before seeding.');
 if (process.env.ADMIN_PASSWORD.length < 10 || Buffer.byteLength(process.env.ADMIN_PASSWORD, 'utf8') > 72) throw new Error('ADMIN_PASSWORD must be at least 10 characters and no more than 72 UTF-8 bytes.');
