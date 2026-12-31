@@ -26,7 +26,7 @@ const updateNavigation = (route) => {
   const current = route[0] ?? 'subjects';
   nav.replaceChildren(
     link('Subjects', '#/subjects', current === 'subjects' || current === 'quiz' || current === 'results'),
-    ...(user ? [link('My history', '#/history', current === 'history')] : []),
+    ...(user && user.role !== 'admin' ? [link('My history', '#/history', current === 'history')] : []),
     ...(user?.role === 'admin' ? [link('Manage content', '#/admin', current === 'admin')] : [])
   );
   accountNav.replaceChildren();
@@ -64,7 +64,13 @@ const render = async () => {
     if (page === 'login') view = renderLogin({ navigate });
     else if (page === 'register') view = renderRegister({ navigate });
     else if (page === 'subjects') view = await renderSubjects({ subjectId: id });
-    else if (page === 'quiz') {
+    else if (session.user?.role === 'admin' && (page === 'history' || page === 'results')) {
+      // Quiz history and results belong to students; teachers review them in the workspace.
+      navigate('#/admin/results');
+      return;
+    } else if (session.user?.role === 'admin' && page === 'quiz') {
+      view = el('section', { className: 'error-state' }, [el('h3', {}, 'Quizzes are for students'), el('p', {}, 'Log in with a student account to take this quiz.'), el('a', { className: 'button', href: '#/admin/quizzes' }, 'Manage quizzes')]);
+    } else if (page === 'quiz') {
       if (!session.token) { navigate('#/login'); return; }
       view = await renderQuiz({ quizId: id, navigate });
     } else if (page === 'results') {
