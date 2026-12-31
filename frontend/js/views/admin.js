@@ -57,6 +57,11 @@ const tutorialVideoId = (value) => {
   } catch { return ''; }
 };
 
+const addIcons = {
+  student: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M2 21v-2a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v2 M19 8v6 M22 11h-6',
+  plus: 'M12 5v14 M5 12h14'
+};
+
 export const renderAdmin = async ({ navigate, section = 'dashboard' }) => {
   const selected = sections.some((item) => item.id === section) ? section : 'dashboard';
   const root = el('div', { className: 'admin-shell' });
@@ -91,6 +96,33 @@ export const renderAdmin = async ({ navigate, section = 'dashboard' }) => {
       ...(selected === item.id ? { 'aria-current': 'page' } : {}),
       title: item.label
     }, [icon(item.icon), el('span', { className: 'admin-nav-label' }, item.label)])));
+    // One-click shortcuts that open the matching form on whichever page is showing.
+    const addAction = (label, path, onClick) => el('button', {
+      type: 'button',
+      className: 'admin-add-button',
+      title: label,
+      'aria-label': label,
+      onClick: () => {
+        root.classList.remove('is-drawer-open');
+        onClick();
+      }
+    }, [icon(path), el('span', { className: 'admin-nav-label' }, label)]);
+    const addMenu = el('div', { className: 'admin-add-menu', role: 'group', 'aria-label': 'Add new' }, [
+      el('p', { className: 'admin-menu-title' }, 'Add new'),
+      addAction('Add student', addIcons.student, () => openStudentEditor()),
+      addAction('Add quiz', addIcons.plus, () => openQuizEditor()),
+      addAction('Add tutorial', addIcons.plus, () => openTutorialEditor()),
+      addAction('Add subject', addIcons.plus, () => openSubjectEditor())
+    ]);
+    const signOut = button('Log out', {
+      variant: 'quiet', className: 'admin-sign-out', onClick: async () => {
+        try { await api('/auth/logout', { method: 'POST' }); }
+        catch { /* The local session still ends if the network is unavailable. */ }
+        session.clear();
+        toast('You are logged out.');
+        navigate('#/login');
+      }
+    });
     const collapsed = localStorage.getItem('revisa-admin-sidebar-collapsed') === 'true';
     let collapsedStatusBadge;
     const collapseButton = button(collapsed ? 'Expand sidebar' : 'Collapse sidebar', {
@@ -119,7 +151,13 @@ export const renderAdmin = async ({ navigate, section = 'dashboard' }) => {
         el('span', { className: 'admin-brand-mark', 'aria-hidden': 'true' }, 'R'),
         el('span', { className: 'admin-brand-copy' }, [el('strong', {}, 'revisa'), el('small', {}, 'TEACHER PORTAL')])
       ]),
+      addMenu,
+      el('p', { className: 'admin-menu-title' }, 'Manage'),
       sidebarNav,
+      el('div', { className: 'admin-sidebar-links' }, [
+        el('a', { className: 'admin-site-link', href: '#/subjects' }, 'View student site'),
+        signOut
+      ]),
       el('div', { className: 'admin-sidebar-bottom' }, [
         el('div', { className: 'admin-user-chip' }, [
           el('span', { className: 'admin-avatar', 'aria-hidden': 'true' }, (session.user?.name ?? 'T').slice(0, 1).toUpperCase()),
@@ -144,7 +182,8 @@ export const renderAdmin = async ({ navigate, section = 'dashboard' }) => {
         selected === 'subjects' ? button('＋  Add new subject', { onClick: () => openSubjectEditor() })
           : selected === 'quizzes' ? button('＋  Create new quiz', { onClick: () => openQuizEditor() })
             : selected === 'tutorials' ? button('＋  Add tutorial', { onClick: () => openTutorialEditor() })
-              : null
+              : selected === 'students' ? button('＋  Add student', { onClick: () => openStudentEditor() })
+                : null
       ])
     ]);
     const workspace = el('div', { className: 'admin-workspace' });
@@ -283,6 +322,39 @@ export const renderAdmin = async ({ navigate, section = 'dashboard' }) => {
       });
     };
 
+    const openStudentEditor = () => {
+      const form = el('form', { className: 'form-stack admin-editor-form' });
+      const message = el('div');
+      form.append(
+        field('Full name', 'name', { min: 2, max: 80, required: true }),
+        field('Email', 'email', { type: 'email', max: 254, required: true }),
+        field('Temporary password', 'password', { type: 'password', min: 10, max: 72, required: true, hint: 'At least 10 characters. Share it privately with the student.' }),
+        message,
+        el('div', { className: 'form-actions' }, [
+          button('Add student', { type: 'submit' }),
+          button('Cancel', { variant: 'secondary', onClick: () => dialog.close() })
+        ])
+      );
+      form.querySelector('[name="password"]').setAttribute('autocomplete', 'new-password');
+      const dialog = createDialog(root, 'Add a student', form);
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        if (!form.reportValidity()) return;
+        const submit = form.querySelector('button[type="submit"]');
+        submit.disabled = true;
+        try {
+          const values = formValues(form);
+          await api('/admin/students', { method: 'POST', body: { name: values.name, email: values.email, password: values.password } });
+          toast('Student account created.');
+          dialog.close();
+          await refresh();
+        } catch (error) {
+          message.replaceChildren(statusMessage(error.message));
+          submit.disabled = false;
+        }
+      });
+    };
+
     const openVideoLinkEditor = (videoLink = null) => {
       const availableQuizzes = videoLink ? quizzes : quizzes.filter((quiz) =>
         !videoLinks.some((item) => String(item.quiz?._id ?? item.quiz) === String(quiz._id))
@@ -376,21 +448,12 @@ export const renderAdmin = async ({ navigate, section = 'dashboard' }) => {
         ]),
         el('span', { className: 'admin-activity-score' }, attempt.status === 'submitted' ? `${attempt.percentage}%` : 'In progress')
       ]))) : emptyState('No student activity yet', 'Attempts will appear here as students complete quizzes.');
-      const quickActions = el('div', { className: 'admin-quick-actions' }, [
-        button('＋  New subject', { variant: 'secondary', onClick: () => openSubjectEditor() }),
-        button('＋  New quiz', { variant: 'secondary', onClick: () => openQuizEditor() }),
-        button('＋  New tutorial', { variant: 'secondary', onClick: () => openTutorialEditor() })
-      ]);
       workspace.append(
         statGrid,
-        el('section', { className: 'admin-quick-panel surface' }, [
-          el('div', {}, [el('h2', {}, 'Quick actions'), el('p', { className: 'muted' }, 'Add new learning materials to your workspace.')]),
-          quickActions
-        ]),
         el('div', { className: 'admin-overview-grid' }, [
           el('section', { className: 'surface admin-overview-panel' }, [el('div', { className: 'admin-panel-heading' }, [el('div', {}, [el('h2', {}, 'Recently updated quizzes'), el('p', {}, 'Your latest quiz content')]), el('a', { href: '#/admin/quizzes' }, 'View all')]), recentQuizList]),
           el('section', { className: 'surface admin-overview-panel' }, [el('div', { className: 'admin-panel-heading' }, [el('div', {}, [el('h2', {}, 'Recently added subjects'), el('p', {}, 'Your latest subject areas')]), el('a', { href: '#/admin/subjects' }, 'View all')]), recentSubjectList]),
-          el('section', { className: 'surface admin-overview-panel admin-overview-wide' }, [el('div', { className: 'admin-panel-heading' }, [el('div', {}, [el('h2', {}, 'Recent student activity'), el('p', {}, 'A quick look at student progress')]), el('a', { href: '#/admin/results' }, 'Review results')]), activityList])
+          el('section', { className: 'surface admin-overview-panel' }, [el('div', { className: 'admin-panel-heading' }, [el('div', {}, [el('h2', {}, 'Recent student activity'), el('p', {}, 'A quick look at student progress')]), el('a', { href: '#/admin/results' }, 'Review results')]), activityList])
         ])
       );
     }

@@ -88,6 +88,7 @@ All API responses use `{ "success": true, "message": "...", "data": ... }` or `{
 | GET/POST | `/api/v1/admin/tutorials` | Admin | List or create subject-linked tutorials |
 | PATCH/DELETE | `/api/v1/admin/tutorials/:id` | Admin | Update or delete a tutorial |
 | GET | `/api/v1/admin/students` | Admin | Paginated student list with search, status, and activity |
+| POST | `/api/v1/admin/students` | Admin | Create a student account (`name`, `email`, `password`) |
 | PATCH | `/api/v1/admin/students/:id` | Admin | Activate or deactivate a student account |
 | GET | `/api/v1/admin/attempts` | Admin | Paginated attempt review (`quiz`, `student`, `status` filters) |
 | GET | `/api/v1/admin/attempts/:id` | Admin | Review one attempt |

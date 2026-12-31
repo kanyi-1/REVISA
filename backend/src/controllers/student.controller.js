@@ -1,7 +1,9 @@
+import bcrypt from 'bcryptjs';
+import { Buffer } from 'node:buffer';
 import { Attempt } from '../models/attempt.model.js';
 import { User } from '../models/user.model.js';
 import { HttpError, asyncHandler } from '../utils/httpError.js';
-import { pagination, requireObject, safeId } from '../utils/validation.js';
+import { emailField, pagination, requireObject, safeId, stringField } from '../utils/validation.js';
 import { sendSuccess } from '../utils/responses.js';
 
 export const listStudents = asyncHandler(async (req, res) => {
@@ -37,6 +39,19 @@ export const listStudents = asyncHandler(async (req, res) => {
     };
   });
   return sendSuccess(res, { items, page, limit, total });
+});
+
+export const createStudent = asyncHandler(async (req, res) => {
+  const body = requireObject(req.body);
+  const name = stringField(body.name, 'Name', { min: 2, max: 80 });
+  const email = emailField(body.email);
+  if (typeof body.password !== 'string' || body.password.length < 10 || Buffer.byteLength(body.password, 'utf8') > 72) {
+    throw new HttpError(400, 'Password must be 10-72 characters.');
+  }
+  if (Object.hasOwn(body, 'role') || Object.hasOwn(body, 'active')) throw new HttpError(400, 'Role and account status cannot be set here.');
+  const passwordHash = await bcrypt.hash(body.password, 12);
+  const user = await User.create({ name, email, passwordHash, role: 'student' });
+  return sendSuccess(res, { id: String(user._id), name: user.name, email: user.email, active: user.active }, 'Student account created.', 201);
 });
 
 export const updateStudent = asyncHandler(async (req, res) => {

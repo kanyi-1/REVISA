@@ -230,3 +230,17 @@ test('admins can permanently delete quizzes or subjects with dependent content a
   assert.equal(await VideoLink.exists({ quiz: quiz._id }), null);
   assert.equal(await Tutorial.exists({ _id: tutorial._id }), null);
 });
+
+test('teachers can add a student who can then log in, and students cannot add accounts', async () => {
+  const account = { name: 'Added Student', email: 'added@example.test', password: 'Added-password-2026!' };
+  const denied = await request(app).post('/api/v1/admin/students').set('Authorization', `Bearer ${studentToken}`).send(account);
+  assert.equal(denied.status, 403);
+  const escalated = await request(app).post('/api/v1/admin/students').set('Authorization', `Bearer ${adminToken}`).send({ ...account, role: 'admin' });
+  assert.equal(escalated.status, 400);
+  const created = await request(app).post('/api/v1/admin/students').set('Authorization', `Bearer ${adminToken}`).send(account);
+  assert.equal(created.status, 201);
+  assert.equal(created.body.data.passwordHash, undefined);
+  await login(account.email, account.password);
+  const duplicate = await request(app).post('/api/v1/admin/students').set('Authorization', `Bearer ${adminToken}`).send(account);
+  assert.equal(duplicate.status, 409);
+});

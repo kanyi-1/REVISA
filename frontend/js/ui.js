@@ -1,8 +1,10 @@
 export const el = (tag, attributes = {}, children = []) => {
-  const node = document.createElement(tag);
+  // SVG icons only draw when they are created in the SVG namespace.
+  const isSvg = tag === 'svg' || tag === 'path';
+  const node = isSvg ? document.createElementNS('http://www.w3.org/2000/svg', tag) : document.createElement(tag);
   for (const [key, value] of Object.entries(attributes)) {
     if (value === undefined || value === null || value === false) continue;
-    if (key === 'className') node.className = value;
+    if (key === 'className') node.setAttribute('class', value);
     else if (key === 'text') node.textContent = value;
     else if (key === 'dataset') Object.assign(node.dataset, value);
     else if (key.startsWith('on') && typeof value === 'function') node.addEventListener(key.slice(2).toLowerCase(), value);

@@ -341,6 +341,23 @@ paths:
         - { in: query, name: limit, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
       responses:
         '200': { description: Paginated student accounts without credential data }
+    post:
+      summary: Create a student account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email, password]
+              properties:
+                name: { type: string, minLength: 2, maxLength: 80 }
+                email: { type: string, format: email }
+                password: { type: string, minLength: 10, maxLength: 72 }
+      responses:
+        '201': { description: Student account created }
+        '400': { description: Invalid fields, or role or active supplied }
+        '409': { description: Email already registered }
   /admin/students/{id}:
     patch:
       summary: Activate or deactivate a student
