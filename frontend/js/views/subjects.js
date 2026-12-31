@@ -41,7 +41,7 @@ const pageHeading = (subject = null) => el('header', { className: 'page-heading 
 ]);
 
 export const renderSubjects = async ({ subjectId } = {}) => {
-  const root = el('div');
+  const root = el('div', { className: subjectId ? '' : 'subjects-home' });
   if (!subjectId) {
     const browseButton = button('Browse subjects', { className: 'hero-browse', onClick: () => {
       const target = document.querySelector('#subject-list');

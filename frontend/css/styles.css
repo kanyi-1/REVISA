@@ -516,3 +516,44 @@ h1, h2, h3 { font-weight: 850; letter-spacing: -0.035em; }
   .subject-library .subject-grid { grid-template-columns: 1fr; gap: 0.9rem; }
   .subject-book { min-height: 14.5rem; }
 }
+
+/* Full-bleed landing hero; the book shelf stays in the centered content width. */
+:root { --revisa-header-height: 4.6rem; }
+.page-wrap:has(.subjects-home) {
+  width: 100%;
+  max-width: none;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+}
+.page-wrap:has(.subjects-home) > .page-content { width: 100%; }
+.subjects-home .subject-hero {
+  width: 100%;
+  min-height: calc(100vh - var(--revisa-header-height));
+  margin: 0;
+  padding: 2rem;
+  background-size: cover;
+  background-position: center;
+  border-radius: 0;
+}
+@supports (height: 100svh) {
+  .subjects-home .subject-hero { min-height: calc(100svh - var(--revisa-header-height)); }
+}
+.subjects-home .subject-library {
+  width: min(var(--content-width), calc(100% - 3rem));
+  margin-inline: auto;
+  padding-top: clamp(2.4rem, 5vw, 4rem);
+}
+@media (max-width: 680px) {
+  :root { --revisa-header-height: 6.7rem; }
+  .subjects-home .subject-hero { min-height: calc(100vh - var(--revisa-header-height)); }
+  .subjects-home .subject-library { width: calc(100% - 2rem); }
+}
+@supports (height: 100svh) {
+  @media (max-width: 680px) {
+    .subjects-home .subject-hero { min-height: calc(100svh - var(--revisa-header-height)); }
+  }
+}
+@media (max-width: 380px) {
+  .subjects-home .subject-library { width: calc(100% - 1.4rem); }
+}
