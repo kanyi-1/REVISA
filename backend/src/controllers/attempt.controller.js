@@ -154,6 +154,24 @@ export const listAdminAttempts = asyncHandler(async (req, res) => {
     if (!['submitted', 'in_progress'].includes(String(req.query.status))) throw new HttpError(400, 'Invalid status filter.');
     filter.status = String(req.query.status);
   }
-  const [items, total] = await Promise.all([Attempt.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit).populate('student', 'name email').populate('quiz', 'title topic subject'), Attempt.countDocuments(filter)]);
-  return sendSuccess(res, { items: items.map((item) => ({ ...attemptSummary(item), student: item.student, quiz: item.quiz })), page, limit, total });
+  const [items, total, summaryResult] = await Promise.all([
+    Attempt.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit).populate('student', 'name email').populate('quiz', 'title topic subject'),
+    Attempt.countDocuments(filter),
+    Attempt.aggregate([
+      { $match: filter },
+      { $group: {
+        _id: null,
+        submitted: { $sum: { $cond: [{ $eq: ['$status', 'submitted'] }, 1, 0] } },
+        averagePercentage: { $avg: { $cond: [{ $eq: ['$status', 'submitted'] }, '$percentage', null] } }
+      } }
+    ])
+  ]);
+  const summary = summaryResult[0] ?? { submitted: 0, averagePercentage: 0 };
+  return sendSuccess(res, {
+    items: items.map((item) => ({ ...attemptSummary(item), student: item.student, quiz: item.quiz })),
+    page,
+    limit,
+    total,
+    summary: { submitted: summary.submitted, averagePercentage: Math.round(summary.averagePercentage ?? 0) }
+  });
 });

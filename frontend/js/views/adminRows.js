@@ -22,7 +22,7 @@ export const subjectRow = (subject, onChanged) => {
     } catch (error) { message.replaceChildren(statusMessage(error.message)); }
   });
   const actions = el('div', { className: 'admin-row-actions' }, button('Delete', { variant: 'danger', className: 'button-small', onClick: async () => {
-    if (!window.confirm(`Delete “${subject.name}”? Subjects with quizzes must be archived instead.`)) return;
+    if (!window.confirm(`Permanently delete “${subject.name}” and all its quizzes, tutorials, review links, attempts, and results? This cannot be undone.`)) return;
     try { await api(`/admin/subjects/${subject._id}`, { method: 'DELETE' }); toast('Subject deleted.'); await onChanged(); }
     catch (error) { toast(error.message, 'error'); }
   } }));
@@ -43,8 +43,8 @@ export const quizRow = (quiz, editor, onChanged) => el('article', { className: '
       catch (error) { toast(error.message, 'error'); }
     } }),
     button('Delete', { variant: 'danger', className: 'button-small', onClick: async () => {
-      if (!window.confirm(`Delete “${quiz.title}”? Quizzes with attempts are unpublished to preserve results.`)) return;
-      try { const result = await api(`/admin/quizzes/${quiz._id}`, { method: 'DELETE' }); toast(result.published === false ? 'Quiz unpublished to preserve attempts.' : 'Quiz deleted.'); await onChanged(); }
+      if (!window.confirm(`Permanently delete “${quiz.title}”, its review link, and all student attempts and results? This cannot be undone.`)) return;
+      try { await api(`/admin/quizzes/${quiz._id}`, { method: 'DELETE' }); toast('Quiz and its attempt history deleted.'); await onChanged(); }
       catch (error) { toast(error.message, 'error'); }
     } })
   ])

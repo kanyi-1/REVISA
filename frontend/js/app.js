@@ -60,7 +60,7 @@ const render = async () => {
   app.replaceChildren(loadingState('Opening your revision space…'));
   let view;
   try {
-    if ((page === 'login' || page === 'register') && session.token) { navigate('#/subjects'); return; }
+    if ((page === 'login' || page === 'register') && session.token) { navigate(session.user?.role === 'admin' ? '#/admin/dashboard' : '#/subjects'); return; }
     if (page === 'login') view = renderLogin({ navigate });
     else if (page === 'register') view = renderRegister({ navigate });
     else if (page === 'subjects') view = await renderSubjects({ subjectId: id });
@@ -76,7 +76,7 @@ const render = async () => {
     } else if (page === 'admin') {
       if (!session.token) { navigate('#/login'); return; }
       if (session.user?.role !== 'admin') view = el('section', { className: 'error-state', role: 'alert' }, [el('h3', {}, 'Teacher access only'), el('p', {}, 'Your account does not have permission to manage subjects and quizzes.'), el('a', { className: 'button', href: '#/subjects' }, 'Back to subjects')]);
-      else view = await renderAdmin({ navigate });
+      else view = await renderAdmin({ navigate, section: id ?? 'dashboard' });
     } else view = el('section', { className: 'error-state', role: 'alert' }, [el('h3', {}, 'Page not found'), el('p', {}, 'That page is not available.'), el('a', { className: 'button', href: '#/subjects' }, 'Go to subjects')]);
     if (version !== renderVersion) return;
     app.replaceChildren(view);

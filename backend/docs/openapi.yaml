@@ -110,6 +110,16 @@ paths:
         - { in: query, name: quiz, required: true, schema: { type: string, pattern: '^[a-fA-F0-9]{24}$' } }
       responses:
         '200': { description: Video link or null }
+  /tutorials:
+    get:
+      security: []
+      summary: List active subject tutorials
+      parameters:
+        - { in: query, name: subject, schema: { type: string, pattern: '^[a-fA-F0-9]{24}$' } }
+        - { in: query, name: page, schema: { type: integer, minimum: 1, default: 1 } }
+        - { in: query, name: limit, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+      responses:
+        '200': { description: Paginated active tutorial list with subject names and YouTube IDs }
   /quizzes/{quizId}/attempts:
     post:
       summary: Start or resume a quiz attempt
@@ -213,12 +223,11 @@ paths:
       responses:
         '200': { description: Subject updated }
     delete:
-      summary: Delete a subject without quizzes
+      summary: Delete a subject and all dependent learning content and results
       parameters:
         - $ref: '#/components/parameters/id'
       responses:
-        '200': { description: Subject deleted }
-        '409': { $ref: '#/components/responses/Conflict' }
+        '200': { description: Subject, dependent content, and attempt history deleted }
   /admin/quizzes:
     get:
       summary: List published and draft quizzes
@@ -252,11 +261,11 @@ paths:
       responses:
         '200': { description: Quiz updated }
     delete:
-      summary: Delete or unpublish a quiz
+      summary: Permanently delete a quiz and its attempt history
       parameters:
         - $ref: '#/components/parameters/id'
       responses:
-        '200': { description: Quiz deleted or unpublished to preserve attempts }
+        '200': { description: Quiz, review link, and all attempts deleted }
   /admin/video-links:
     get:
       summary: List lesson links
@@ -289,6 +298,66 @@ paths:
         - $ref: '#/components/parameters/id'
       responses:
         '200': { description: Video link deleted }
+  /admin/tutorials:
+    get:
+      summary: List tutorials
+      responses:
+        '200': { description: Paginated tutorial list }
+    post:
+      summary: Create a subject tutorial
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TutorialInput' }
+      responses:
+        '201': { description: Tutorial created with extracted YouTube video ID }
+        '400': { $ref: '#/components/responses/BadRequest' }
+  /admin/tutorials/{id}:
+    patch:
+      summary: Update a tutorial or its active status
+      parameters:
+        - $ref: '#/components/parameters/id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TutorialUpdate' }
+      responses:
+        '200': { description: Tutorial updated }
+    delete:
+      summary: Delete a tutorial
+      parameters:
+        - $ref: '#/components/parameters/id'
+      responses:
+        '200': { description: Tutorial deleted }
+  /admin/students:
+    get:
+      summary: List students with quiz activity
+      parameters:
+        - { in: query, name: search, schema: { type: string, maxLength: 80 } }
+        - { in: query, name: active, schema: { type: boolean } }
+        - { in: query, name: page, schema: { type: integer, minimum: 1, default: 1 } }
+        - { in: query, name: limit, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+      responses:
+        '200': { description: Paginated student accounts without credential data }
+  /admin/students/{id}:
+    patch:
+      summary: Activate or deactivate a student
+      parameters:
+        - $ref: '#/components/parameters/id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [active]
+              properties:
+                active: { type: boolean }
+      responses:
+        '200': { description: Student account updated }
+        '404': { $ref: '#/components/responses/NotFound' }
   /admin/attempts:
     get:
       summary: List student attempts for teacher review
@@ -392,6 +461,25 @@ components:
         title: { type: string, minLength: 2, maxLength: 120 }
         url: { type: string, format: uri }
         published: { type: boolean }
+    TutorialInput:
+      type: object
+      required: [subject, title, url, topic]
+      properties:
+        subject: { type: string, pattern: '^[a-fA-F0-9]{24}$' }
+        title: { type: string, minLength: 2, maxLength: 120 }
+        url: { type: string, format: uri, description: HTTPS YouTube watch, short, live, or embed URL }
+        topic: { type: string, minLength: 2, maxLength: 120 }
+        description: { type: string, maxLength: 500 }
+        active: { type: boolean }
+    TutorialUpdate:
+      type: object
+      properties:
+        subject: { type: string, pattern: '^[a-fA-F0-9]{24}$' }
+        title: { type: string, minLength: 2, maxLength: 120 }
+        url: { type: string, format: uri, description: HTTPS YouTube watch, short, live, or embed URL }
+        topic: { type: string, minLength: 2, maxLength: 120 }
+        description: { type: string, maxLength: 500 }
+        active: { type: boolean }
     AnswerInput:
       type: object
       required: [questionId, selectedIndex]

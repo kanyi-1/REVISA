@@ -8,6 +8,8 @@ import { User } from '../src/models/user.model.js';
 import { Subject } from '../src/models/subject.model.js';
 import { Quiz } from '../src/models/quiz.model.js';
 import { Attempt } from '../src/models/attempt.model.js';
+import { VideoLink } from '../src/models/videoLink.model.js';
+import { Tutorial } from '../src/models/tutorial.model.js';
 
 let app;
 let studentToken;
@@ -120,6 +122,50 @@ test('admin can create educational content and students cannot retrieve unpublis
   assert.equal(video.status, 201);
 });
 
+test('teachers can manage standalone YouTube tutorials and student account access', async () => {
+  const created = await request(app).post('/api/v1/admin/tutorials').set('Authorization', `Bearer ${adminToken}`).send({
+    subject: subjectId,
+    title: 'Algebra lesson',
+    topic: 'Algebra',
+    description: 'A short introduction.',
+    url: 'https://www.youtube.com/shorts/abc123XYZ00',
+    active: true
+  });
+  assert.equal(created.status, 201, JSON.stringify(created.body));
+  assert.equal(created.body.data.videoId, 'abc123XYZ00');
+  const badUrl = await request(app).post('/api/v1/admin/tutorials').set('Authorization', `Bearer ${adminToken}`).send({
+    subject: subjectId, title: 'Not a video', topic: 'Algebra', url: 'https://www.youtube.com/channel/example'
+  });
+  assert.equal(badUrl.status, 400);
+  const publicList = await request(app).get(`/api/v1/tutorials?subject=${subjectId}`);
+  assert.equal(publicList.status, 200);
+  assert.equal(publicList.body.data.items[0].subject.name, 'Mathematics');
+
+  const deactivated = await request(app).patch(`/api/v1/admin/tutorials/${created.body.data._id}`).set('Authorization', `Bearer ${adminToken}`).send({
+    active: false, url: 'https://youtu.be/def456UVW98'
+  });
+  assert.equal(deactivated.status, 200);
+  assert.equal(deactivated.body.data.active, false);
+  assert.equal(deactivated.body.data.videoId, 'def456UVW98');
+  const hidden = await request(app).get(`/api/v1/tutorials?subject=${subjectId}`);
+  assert.equal(hidden.body.data.total, 0);
+  const removed = await request(app).delete(`/api/v1/admin/tutorials/${created.body.data._id}`).set('Authorization', `Bearer ${adminToken}`);
+  assert.equal(removed.status, 200);
+
+  const students = await request(app).get('/api/v1/admin/students').set('Authorization', `Bearer ${adminToken}`);
+  assert.equal(students.status, 200);
+  assert.ok(students.body.data.total >= 2);
+  assert.equal(students.body.data.items[0].passwordHash, undefined);
+  const changed = await request(app).patch(`/api/v1/admin/students/${students.body.data.items[0].id}`).set('Authorization', `Bearer ${adminToken}`).send({ active: false });
+  assert.equal(changed.status, 200);
+  assert.equal(changed.body.data.active, false);
+  const inactiveStudents = await request(app).get('/api/v1/admin/students?active=false').set('Authorization', `Bearer ${adminToken}`);
+  assert.ok(inactiveStudents.body.data.items.some((student) => student.id === String(changed.body.data._id)));
+  const attempts = await request(app).get('/api/v1/admin/attempts').set('Authorization', `Bearer ${adminToken}`);
+  assert.equal(attempts.status, 200);
+  assert.ok(attempts.body.data.summary.submitted >= 1);
+});
+
 test('attempt snapshots survive quiz edits and expired attempts grade unanswered questions as incorrect', async () => {
   const quiz = await Quiz.create({
     subject: subjectId,
@@ -135,4 +181,52 @@ test('attempt snapshots survive quiz edits and expired attempts grade unanswered
   assert.equal(submitted.body.data.score, 0);
   assert.equal(submitted.body.data.answers[0].prompt, 'Original prompt?');
   assert.equal(submitted.body.data.answers[0].selectedIndex, null);
+});
+
+test('admins can permanently delete quizzes or subjects with dependent content and result history', async () => {
+  const student = await User.findOne({ email: 'student1@example.test' });
+  const createAttempt = (quiz) => Attempt.create({
+    student: student._id,
+    quiz: quiz._id,
+    questionSnapshot: [{ questionId: quiz.questions[0]._id, prompt: quiz.questions[0].prompt, options: quiz.questions[0].options, correctIndex: quiz.questions[0].correctIndex }],
+    total: 1,
+    startedAt: new Date()
+  });
+  const quizToDelete = await Quiz.create({
+    subject: subjectId,
+    title: 'Quiz deletion test',
+    topic: 'Testing',
+    questions: [{ prompt: 'Delete?', options: ['Yes', 'No'], correctIndex: 0 }]
+  });
+  const quizAttempt = await createAttempt(quizToDelete);
+  await VideoLink.create({ quiz: quizToDelete._id, title: 'Review link', url: 'https://youtu.be/abc123XYZ00' });
+  const deletedQuiz = await request(app).delete(`/api/v1/admin/quizzes/${quizToDelete._id}`).set('Authorization', `Bearer ${adminToken}`);
+  assert.equal(deletedQuiz.status, 200);
+  assert.equal(await Quiz.exists({ _id: quizToDelete._id }), null);
+  assert.equal(await Attempt.exists({ _id: quizAttempt._id }), null);
+  assert.equal(await VideoLink.exists({ quiz: quizToDelete._id }), null);
+
+  const subject = await Subject.create({ name: 'Cascade deletion test' });
+  const quiz = await Quiz.create({
+    subject: subject._id,
+    title: 'Dependent quiz',
+    topic: 'Testing',
+    questions: [{ prompt: 'Delete all?', options: ['Yes', 'No'], correctIndex: 0 }]
+  });
+  const attempt = await createAttempt(quiz);
+  await VideoLink.create({ quiz: quiz._id, title: 'Dependent review link', url: 'https://youtu.be/abc123XYZ00' });
+  const tutorial = await Tutorial.create({
+    subject: subject._id,
+    title: 'Dependent tutorial',
+    url: 'https://youtu.be/abc123XYZ00',
+    videoId: 'abc123XYZ00',
+    topic: 'Testing'
+  });
+  const deletedSubject = await request(app).delete(`/api/v1/admin/subjects/${subject._id}`).set('Authorization', `Bearer ${adminToken}`);
+  assert.equal(deletedSubject.status, 200);
+  assert.equal(await Subject.exists({ _id: subject._id }), null);
+  assert.equal(await Quiz.exists({ _id: quiz._id }), null);
+  assert.equal(await Attempt.exists({ _id: attempt._id }), null);
+  assert.equal(await VideoLink.exists({ quiz: quiz._id }), null);
+  assert.equal(await Tutorial.exists({ _id: tutorial._id }), null);
 });

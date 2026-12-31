@@ -1,5 +1,8 @@
 import { Subject } from '../models/subject.model.js';
 import { Quiz } from '../models/quiz.model.js';
+import { Tutorial } from '../models/tutorial.model.js';
+import { Attempt } from '../models/attempt.model.js';
+import { VideoLink } from '../models/videoLink.model.js';
 import { HttpError, asyncHandler } from '../utils/httpError.js';
 import { pagination, requireObject, safeId, stringField } from '../utils/validation.js';
 import { sendSuccess } from '../utils/responses.js';
@@ -20,7 +23,8 @@ export const getSubject = asyncHandler(async (req, res) => {
 
 export const listAdminSubjects = asyncHandler(async (req, res) => {
   const { skip, limit, page } = pagination(req.query);
-  const [items, total] = await Promise.all([Subject.find().sort({ name: 1 }).skip(skip).limit(limit), Subject.countDocuments()]);
+  const sort = req.query.sort === 'recent' ? { createdAt: -1 } : { name: 1 };
+  const [items, total] = await Promise.all([Subject.find().sort(sort).skip(skip).limit(limit), Subject.countDocuments()]);
   return sendSuccess(res, { items, page, limit, total });
 });
 
@@ -60,7 +64,16 @@ export const deleteSubject = asyncHandler(async (req, res) => {
   const id = safeId(req.params.id);
   const subject = await Subject.findById(id);
   if (!subject) throw new HttpError(404, 'Subject not found.');
-  if (await Quiz.exists({ subject: id })) throw new HttpError(409, 'This subject has quizzes. Archive it instead to preserve quiz history.');
+  const quizzes = await Quiz.find({ subject: id }).select('_id').lean();
+  const quizIds = quizzes.map((quiz) => quiz._id);
+  await Tutorial.deleteMany({ subject: id });
+  if (quizIds.length) {
+    await Promise.all([
+      Attempt.deleteMany({ quiz: { $in: quizIds } }),
+      VideoLink.deleteMany({ quiz: { $in: quizIds } })
+    ]);
+    await Quiz.deleteMany({ _id: { $in: quizIds } });
+  }
   await subject.deleteOne();
-  return sendSuccess(res, null, 'Subject deleted.');
+  return sendSuccess(res, null, 'Subject and its quizzes, tutorials, lesson links, and attempt history deleted.');
 });

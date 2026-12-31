@@ -82,9 +82,10 @@ export const renderSubjects = async ({ subjectId } = {}) => {
 
   root.append(loadingState('Finding your subjects…'));
   try {
-    const [subject, quizResult] = await Promise.all([
+    const [subject, quizResult, tutorialResult] = await Promise.all([
       api(`/subjects/${subjectId}`, { authenticated: false }),
-      api(`/quizzes?subject=${encodeURIComponent(subjectId)}&limit=100`, { authenticated: false })
+      api(`/quizzes?subject=${encodeURIComponent(subjectId)}&limit=100`, { authenticated: false }),
+      api(`/tutorials?subject=${encodeURIComponent(subjectId)}&limit=100`, { authenticated: false })
     ]);
     root.replaceChildren(pageHeading(subject));
     root.append(el('div', { className: 'section-heading' }, [
@@ -94,6 +95,33 @@ export const renderSubjects = async ({ subjectId } = {}) => {
     root.append(quizResult.items.length
       ? el('section', { className: 'quiz-list', 'aria-label': 'Published quizzes' }, quizResult.items.map(quizRow))
       : emptyState('Nothing published yet', 'There are no quizzes for this subject yet. Try another subject.'));
+    root.append(
+      el('section', { className: 'student-tutorial-section' }, [
+        el('div', { className: 'section-heading' }, [
+          el('h2', {}, 'Video tutorials'),
+          el('p', {}, `${tutorialResult.total} ${tutorialResult.total === 1 ? 'lesson' : 'lessons'} to explore`)
+        ]),
+        tutorialResult.items.length
+          ? el('div', { className: 'student-tutorial-grid' }, tutorialResult.items.map((tutorial) => el('a', {
+            className: 'student-tutorial-card',
+            href: `https://www.youtube.com/watch?v=${encodeURIComponent(tutorial.videoId)}`,
+            target: '_blank',
+            rel: 'noopener noreferrer',
+            'aria-label': `Watch ${tutorial.title} on YouTube`
+          }, [
+            el('span', { className: 'student-tutorial-thumb' }, [
+              el('img', { src: `https://i.ytimg.com/vi/${encodeURIComponent(tutorial.videoId)}/hqdefault.jpg`, alt: '', loading: 'lazy' }),
+              el('span', { className: 'tutorial-play-icon', 'aria-hidden': 'true' }, '▶')
+            ]),
+            el('span', { className: 'student-tutorial-copy' }, [
+              el('span', { className: 'eyebrow' }, tutorial.topic),
+              el('strong', {}, tutorial.title),
+              tutorial.description ? el('span', {}, tutorial.description) : null
+            ])
+          ])))
+          : emptyState('No tutorials yet', 'Your teacher has not added any video lessons for this subject.')
+      ])
+    );
   } catch (error) {
     root.replaceChildren(errorState(error.message, () => window.dispatchEvent(new HashChangeEvent('hashchange'))));
   }

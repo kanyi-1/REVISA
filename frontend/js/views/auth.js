@@ -22,7 +22,7 @@ const makeAuthForm = ({ registering, navigate }) => {
       const result = await api(registering ? '/auth/register' : '/auth/login', { method: 'POST', body: payload, authenticated: false });
       session.save(result);
       toast(registering ? 'Your account is ready.' : `Welcome back, ${result.user.name}.`);
-      navigate('#/subjects');
+      navigate(result.user.role === 'admin' ? '#/admin/dashboard' : '#/subjects');
     } catch (requestError) {
       error.replaceChildren(statusMessage(requestError.message));
     } finally {

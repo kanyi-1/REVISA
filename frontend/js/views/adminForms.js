@@ -53,7 +53,24 @@ const questionEditor = (question = {}, index = 0) => {
   const originalCorrect = Number.isInteger(question.correctIndex) ? question.correctIndex : 0;
   options.forEach((option, optionIndex) => addOption(option, optionIndex === originalCorrect));
   const addOptionButton = button('Add option', { variant: 'quiet', className: 'button-small', onClick: () => addOption() });
-  card.append(el('div', { className: 'builder-question-head' }, [el('strong', {}, `Question ${index + 1}`), button('Remove question', { variant: 'quiet', className: 'button-small', onClick: () => card.remove() })]), prompt, optionsWrap, addOptionButton);
+  card.append(el('div', { className: 'builder-question-head' }, [
+    el('strong', {}, `Question ${index + 1}`),
+    el('div', { className: 'question-order-actions' }, [
+      button('Move up', { variant: 'quiet', className: 'button-small', title: 'Move question up', onClick: () => {
+        if (card.previousElementSibling) card.parentElement.insertBefore(card, card.previousElementSibling);
+        refreshQuestionLabels(card.parentElement);
+      } }),
+      button('Move down', { variant: 'quiet', className: 'button-small', title: 'Move question down', onClick: () => {
+        if (card.nextElementSibling) card.parentElement.insertBefore(card.nextElementSibling, card);
+        refreshQuestionLabels(card.parentElement);
+      } }),
+      button('Remove question', { variant: 'quiet', className: 'button-small', onClick: () => {
+        const container = card.parentElement;
+        card.remove();
+        refreshQuestionLabels(container);
+      } })
+    ])
+  ]), prompt, optionsWrap, addOptionButton);
   card.getQuestionValue = () => {
     const optionRows = [...optionsWrap.children];
     const correctIndex = optionRows.findIndex((row) => row.querySelector('input[type="radio"]').checked);
@@ -64,6 +81,16 @@ const questionEditor = (question = {}, index = 0) => {
     };
   };
   return card;
+};
+
+const refreshQuestionLabels = (container) => {
+  [...container.children].forEach((card, index) => {
+    card.querySelector('.builder-question-head strong').textContent = `Question ${index + 1}`;
+    card.querySelector('textarea').closest('.field').querySelector('label').textContent = `Question ${index + 1}`;
+    card.querySelectorAll('.option-builder-row input[type="text"]').forEach((input) => {
+      input.setAttribute('aria-label', `Question ${index + 1} answer option`);
+    });
+  });
 };
 
 export const makeQuizForm = (subjects, quizzes, onSaved) => {
@@ -78,8 +105,27 @@ export const makeQuizForm = (subjects, quizzes, onSaved) => {
   const published = checkboxField('Published and visible to students', 'published', true);
   const questions = el('div', { className: 'question-builder' });
   const message = el('div');
+  const preview = el('section', { className: 'quiz-editor-preview', hidden: true, 'aria-live': 'polite' });
   const editorHeading = el('h3', { className: 'editor-heading' }, 'New quiz');
-  const addQuestion = button('Add question', { variant: 'secondary', onClick: () => questions.append(questionEditor({}, questions.children.length)) });
+  const addQuestion = button('Add question', { variant: 'secondary', onClick: () => {
+    questions.append(questionEditor({}, questions.children.length));
+    refreshQuestionLabels(questions);
+  } });
+  const previewButton = button('Preview quiz', { variant: 'secondary', onClick: () => {
+    preview.hidden = !preview.hidden;
+    previewButton.textContent = preview.hidden ? 'Preview quiz' : 'Hide preview';
+    if (preview.hidden) return;
+    const items = [...questions.children].map((card) => card.getQuestionValue());
+    preview.replaceChildren(
+      el('p', { className: 'eyebrow' }, 'Student preview'),
+      el('h3', {}, form.querySelector('[name="title"]').value || 'Untitled quiz'),
+      el('p', { className: 'muted' }, form.querySelector('[name="description"]').value || form.querySelector('[name="topic"]').value),
+      ...items.map((item, index) => el('article', { className: 'preview-question' }, [
+        el('strong', {}, `${index + 1}. ${item.prompt || 'Question prompt'}`),
+        el('ul', {}, item.options.map((option) => el('li', {}, option || 'Answer option')))
+      ]))
+    );
+  } });
   const cancel = button('Cancel editing', { variant: 'quiet', onClick: () => reset() });
   const submit = button('Create quiz', { type: 'submit' });
   const reset = () => {
@@ -88,12 +134,16 @@ export const makeQuizForm = (subjects, quizzes, onSaved) => {
     form.querySelector('[name="maxAttempts"]').value = '3';
     form.querySelector('[name="published"]').checked = true;
     questions.replaceChildren(questionEditor({}, 0));
+    refreshQuestionLabels(questions);
+    preview.hidden = true;
+    preview.replaceChildren();
+    previewButton.textContent = 'Preview quiz';
     editorHeading.textContent = 'New quiz';
     submit.textContent = 'Create quiz';
     cancel.hidden = true;
     message.replaceChildren();
   };
-  form.append(idControl, editorHeading, subject, title, topic, description, el('div', { className: 'form-grid' }, [time, maxAttempts]), published, el('div', { className: 'section-heading' }, [el('h3', {}, 'Questions'), addQuestion]), questions, message, el('div', { className: 'form-actions' }, [submit, cancel]));
+  form.append(idControl, editorHeading, subject, title, topic, description, el('div', { className: 'form-grid' }, [time, maxAttempts]), published, el('div', { className: 'section-heading' }, [el('h3', {}, 'Questions'), addQuestion]), questions, preview, message, el('div', { className: 'form-actions' }, [submit, cancel, previewButton]));
   reset();
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -135,9 +185,12 @@ export const makeQuizForm = (subjects, quizzes, onSaved) => {
     form.querySelector('[name="maxAttempts"]').value = String(quiz.maxAttempts ?? 3);
     form.querySelector('[name="published"]').checked = quiz.published;
     questions.replaceChildren(...quiz.questions.map((item, index) => questionEditor(item, index)));
+    refreshQuestionLabels(questions);
+    preview.hidden = true;
+    preview.replaceChildren();
+    previewButton.textContent = 'Preview quiz';
     editorHeading.textContent = 'Edit quiz';
     submit.textContent = 'Save quiz';
     cancel.hidden = false;
-    form.scrollIntoView({ behavior: 'smooth', block: 'start' });
   } };
 };

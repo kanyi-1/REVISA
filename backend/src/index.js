@@ -17,7 +17,12 @@ export const createApp = () => {
   const proxyHops = process.env.TRUST_PROXY ? Number(process.env.TRUST_PROXY) : (process.env.NODE_ENV === 'production' ? 1 : false);
   if (proxyHops !== false && (!Number.isInteger(proxyHops) || proxyHops < 1 || proxyHops > 5)) throw new Error('TRUST_PROXY must be an integer from 1 to 5.');
   app.set('trust proxy', proxyHops);
-  app.use(helmet({ contentSecurityPolicy: { directives: { styleSrc: ["'self'", 'https://fonts.googleapis.com'], fontSrc: ["'self'", 'https://fonts.gstatic.com'] } } }));
+  app.use(helmet({ contentSecurityPolicy: { directives: {
+    styleSrc: ["'self'", 'https://fonts.googleapis.com'],
+    fontSrc: ["'self'", 'https://fonts.gstatic.com'],
+    imgSrc: ["'self'", 'data:', 'https://i.ytimg.com'],
+    frameSrc: ["'self'", 'https://www.youtube-nocookie.com']
+  } } }));
   const allowedOrigins = (process.env.CORS_ORIGINS ?? '').split(',').map((origin) => origin.trim()).filter(Boolean);
   app.use((req, res, next) => {
     const origin = req.get('origin');

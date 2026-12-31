@@ -80,8 +80,12 @@ export const getQuiz = asyncHandler(async (req, res) => {
 export const listAdminQuizzes = asyncHandler(async (req, res) => {
   const { skip, limit, page } = pagination(req.query);
   const filter = req.query.subject ? { subject: safeId(String(req.query.subject), 'subject id') } : {};
-  const [items, total] = await Promise.all([Quiz.find(filter).sort({ updatedAt: -1 }).skip(skip).limit(limit), Quiz.countDocuments(filter)]);
-  return sendSuccess(res, { items, page, limit, total });
+  const [items, total, publishedTotal] = await Promise.all([
+    Quiz.find(filter).sort({ updatedAt: -1 }).skip(skip).limit(limit),
+    Quiz.countDocuments(filter),
+    Quiz.countDocuments({ ...filter, published: true })
+  ]);
+  return sendSuccess(res, { items, page, limit, total, publishedTotal });
 });
 
 export const getAdminQuiz = asyncHandler(async (req, res) => {
@@ -106,13 +110,9 @@ export const deleteQuiz = asyncHandler(async (req, res) => {
   const id = safeId(req.params.id);
   const quiz = await Quiz.findById(id);
   if (!quiz) throw new HttpError(404, 'Quiz not found.');
-  if (await Attempt.exists({ quiz: id })) {
-    quiz.published = false;
-    await quiz.save();
-    return sendSuccess(res, { id, published: false }, 'Quiz unpublished to preserve existing attempts.');
-  }
-  await Promise.all([quiz.deleteOne(), VideoLink.deleteOne({ quiz: id })]);
-  return sendSuccess(res, null, 'Quiz deleted.');
+  await Promise.all([Attempt.deleteMany({ quiz: id }), VideoLink.deleteMany({ quiz: id })]);
+  await quiz.deleteOne();
+  return sendSuccess(res, null, 'Quiz, its review link, and all attempt history deleted.');
 });
 
 export const listVideoLinks = asyncHandler(async (req, res) => {

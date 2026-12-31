@@ -1,12 +1,14 @@
 # Revisa
 
-Revisa is a short-quiz revision app. Students choose a subject and topic, take a multiple-choice quiz, get a server-calculated score, and open a YouTube lesson for review. Teachers use an admin account to manage subjects, quizzes, questions, and lesson links.
+Revisa is a short-quiz revision app. Students choose a subject and topic, take a multiple-choice quiz, get a server-calculated score, and explore subject-linked YouTube tutorials. Teachers use an admin workspace to manage subjects, quizzes, students, results, and tutorials.
 
 ## Features
 
 - Student registration, login, logout, and authenticated API requests using JWT bearer tokens.
 - Admin-only content management; public registration always creates a student.
-- Subject and quiz CRUD, publishing controls, question validation, and YouTube lesson links.
+- Subject and quiz CRUD, publishing controls, question validation, quiz-linked lesson links, and standalone subject tutorials.
+- Responsive teacher dashboard with dedicated management workspaces, student account access controls, and result review.
+- Explicit admin deletion cascades through dependent tutorials, review links, quizzes, and quiz attempt history.
 - Quiz attempt limits, saved answers, server-enforced time limits, attempt ownership checks, and server-side grading.
 - Attempt-time question snapshots preserve old results when teachers edit quiz content.
 - Public quiz responses omit answer keys. Answer details are returned only after submission.
@@ -71,6 +73,7 @@ All API responses use `{ "success": true, "message": "...", "data": ... }` or `{
 | GET | `/api/v1/quizzes?subject=:id` | Public | List published quizzes |
 | GET | `/api/v1/quizzes/:id` | Public | Read a published quiz without answers |
 | GET | `/api/v1/video-links?quiz=:id` | Public | Read the published review link for a quiz |
+| GET | `/api/v1/tutorials?subject=:id` | Public | List active tutorials for an active subject |
 | POST | `/api/v1/quizzes/:quizId/attempts` | Student | Start or resume an attempt |
 | PATCH | `/api/v1/attempts/:id/answers` | Attempt owner | Save selected options |
 | POST | `/api/v1/attempts/:id/submit` | Attempt owner | Submit and receive the server score |
@@ -79,9 +82,13 @@ All API responses use `{ "success": true, "message": "...", "data": ... }` or `{
 | GET/POST | `/api/v1/admin/subjects` | Admin | List or create subjects |
 | GET/PATCH/DELETE | `/api/v1/admin/subjects/:id` | Admin | Read, update, or delete a subject |
 | GET/POST | `/api/v1/admin/quizzes` | Admin | List or create quizzes |
-| GET/PATCH/DELETE | `/api/v1/admin/quizzes/:id` | Admin | Read, update, or delete/unpublish a quiz |
+| GET/PATCH/DELETE | `/api/v1/admin/quizzes/:id` | Admin | Read, update, or permanently delete a quiz and its attempt history |
 | GET/POST | `/api/v1/admin/video-links` | Admin | List or create lesson links |
 | PATCH/DELETE | `/api/v1/admin/video-links/:id` | Admin | Update or delete a lesson link |
+| GET/POST | `/api/v1/admin/tutorials` | Admin | List or create subject-linked tutorials |
+| PATCH/DELETE | `/api/v1/admin/tutorials/:id` | Admin | Update or delete a tutorial |
+| GET | `/api/v1/admin/students` | Admin | Paginated student list with search, status, and activity |
+| PATCH | `/api/v1/admin/students/:id` | Admin | Activate or deactivate a student account |
 | GET | `/api/v1/admin/attempts` | Admin | Paginated attempt review (`quiz`, `student`, `status` filters) |
 | GET | `/api/v1/admin/attempts/:id` | Admin | Review one attempt |
 
@@ -94,7 +101,7 @@ See [`backend/docs/openapi.yaml`](backend/docs/openapi.yaml) for request schemas
 3. Submit sends the selected option indexes. The API validates ownership, attempt status, answer completeness, option bounds, and time limit.
 4. The server compares each selection against the saved answer key and returns score, total, percentage, and review details. Scores sent by a client are ignored.
 
-Teachers should unpublish content to hide it. Deleting a subject with quizzes is rejected. Deleting a quiz with attempts unpublishes it so saved results remain valid.
+Teachers can unpublish or deactivate content to hide it. Permanent subject deletion removes its quizzes, tutorials, review links, attempts, and results; permanent quiz deletion removes its review link and attempt history. The dashboard confirms these destructive actions before sending them.
 
 ## Tests
 
