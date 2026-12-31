@@ -11,7 +11,7 @@ Revisa is a short-quiz revision app. Students choose a subject and topic, take a
 - Attempt-time question snapshots preserve old results when teachers edit quiz content.
 - Public quiz responses omit answer keys. Answer details are returned only after submission.
 - JSON API, Helmet security headers, configurable CORS, and login rate limiting.
-- Responsive frontend is served by Express from `public/` (added in the frontend stage).
+- Responsive frontend is served by Express from `frontend/` (added in the frontend stage).
 
 ## Technology
 
@@ -119,7 +119,7 @@ The test setup drops the database named in `MONGODB_TEST_URI` before it runs. Us
 ## Deployment
 
 - **Render/Railway:** use Node 20+, build command `npm install`, start command `npm start`, and configure the environment variables in the hosting dashboard. Set `NODE_ENV=production`, use an Atlas URI with network access configured, and set a strong unique `JWT_SECRET`.
-- **Netlify/Vercel:** the frontend can be deployed separately once `public/` assets are ready. Set its API base URL to the deployed backend and add its exact HTTPS origin to backend `CORS_ORIGINS`.
+- **Netlify/Vercel:** the frontend can be deployed separately from the `frontend/` folder. Set its API base URL to the deployed backend and add its exact HTTPS origin to backend `CORS_ORIGINS`.
 - Use the provider's HTTPS URL. Never upload `.env` or commit production credentials. Run the seed command only against the database you intend to initialize.
 
 ## Project files

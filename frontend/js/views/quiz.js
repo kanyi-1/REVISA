@@ -1,4 +1,4 @@
-import { api } from '../api.js';
+import { api, session } from '../api.js';
 import { button, el, errorState, loadingState, statusMessage } from '../ui.js';
 
 const selectedAnswerMap = (attempt) => new Map((attempt.answers ?? []).map((answer) => [String(answer.questionId), answer.selectedIndex]));
@@ -8,7 +8,12 @@ const makeQuestion = (question, index, selectedIndex) => {
   const options = el('div', { className: 'option-list' });
   question.options.forEach((option, optionIndex) => {
     const input = el('input', { type: 'radio', name, value: String(optionIndex), required: true, checked: selectedIndex === optionIndex });
-    options.append(el('label', { className: 'option-label' }, [input, el('span', {}, option)]));
+    options.append(el('label', { className: 'option-label' }, [
+      input,
+      el('span', { className: 'option-marker', 'aria-hidden': 'true' }, String.fromCharCode(65 + optionIndex)),
+      el('span', { className: 'option-copy' }, option),
+      el('span', { className: 'option-check', 'aria-hidden': 'true' }, '✓')
+    ]));
   });
   return el('fieldset', { className: 'question-card', 'data-question-id': question.questionId }, [
     el('legend', { className: 'sr-only' }, `Question ${index + 1}`),
@@ -23,6 +28,10 @@ const makeQuestion = (question, index, selectedIndex) => {
 export const renderQuiz = async ({ quizId, navigate }) => {
   window.__revisaQuizTimer && clearInterval(window.__revisaQuizTimer);
   const root = el('div');
+  if (session.user?.role !== 'student') {
+    root.replaceChildren(errorState('Sign in with a student account to take this quiz.', () => navigate('#/login')));
+    return root;
+  }
   root.append(loadingState('Opening your quiz…'));
   try {
     const quiz = await api(`/quizzes/${quizId}`, { authenticated: false });
@@ -77,7 +86,7 @@ export const renderQuiz = async ({ quizId, navigate }) => {
         clearTimeout(saveTimer);
         await saving.catch(() => {});
         if (!timeExpired) await api(`/attempts/${attempt.id}/answers`, { method: 'PATCH', body: { answers: collectAnswers() } });
-        const result = await api(`/attempts/${attempt.id}/submit`, { method: 'POST' });
+        await api(`/attempts/${attempt.id}/submit`, { method: 'POST' });
         sessionStorage.setItem('revisa-last-quiz', quiz.title);
         navigate(`#/results/${attempt.id}`);
       } catch (error) {

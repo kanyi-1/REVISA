@@ -9,7 +9,7 @@ import quizRoutes from './routes/quiz.routes.js';
 import { errorHandler, notFound } from './middlewares/errorHandler.js';
 
 const currentDir = path.dirname(fileURLToPath(import.meta.url));
-const publicDir = path.resolve(currentDir, '../../public');
+const publicDir = path.resolve(currentDir, '../../frontend');
 
 export const createApp = () => {
   const app = express();
@@ -17,7 +17,7 @@ export const createApp = () => {
   const proxyHops = process.env.TRUST_PROXY ? Number(process.env.TRUST_PROXY) : (process.env.NODE_ENV === 'production' ? 1 : false);
   if (proxyHops !== false && (!Number.isInteger(proxyHops) || proxyHops < 1 || proxyHops > 5)) throw new Error('TRUST_PROXY must be an integer from 1 to 5.');
   app.set('trust proxy', proxyHops);
-  app.use(helmet());
+  app.use(helmet({ contentSecurityPolicy: { directives: { styleSrc: ["'self'", 'https://fonts.googleapis.com'], fontSrc: ["'self'", 'https://fonts.gstatic.com'] } } }));
   const allowedOrigins = (process.env.CORS_ORIGINS ?? '').split(',').map((origin) => origin.trim()).filter(Boolean);
   app.use((req, res, next) => {
     const origin = req.get('origin');

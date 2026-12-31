@@ -16,7 +16,7 @@ backend/test/              Automated API tests
 backend/docs/              OpenAPI contract
 backend/postman/           Postman collection
 backend/.env.example       Backend environment template
-public/                    Browser app assets (served by Express or Netlify)
+frontend/                 Browser app assets (served by Express or Netlify)
 package.json               Root commands delegate to backend files
 ```
 
@@ -36,7 +36,7 @@ package.json               Root commands delegate to backend files
 - **Change quiz content:** use the admin quiz endpoints. Attempts keep a question snapshot, so already completed results remain consistent.
 - **Change the demo teacher password:** edit `ADMIN_PASSWORD` in `backend/.env` and rerun `npm run seed`. The seed script hashes the value before saving it.
 - **Allow a deployed frontend:** add its exact origin to `CORS_ORIGINS`, comma-separated if there are multiple sites, then restart the backend.
-- **Change the API base URL in the frontend:** edit `window.REVISA_API_URL` in `public/config.js`; the value can be the backend origin or its `/api/v1` URL.
+- **Change the API base URL in the frontend:** edit `window.REVISA_API_URL` in `frontend/config.js`; the value can be the backend origin or its `/api/v1` URL.
 
 ## Scope and manual handover
 
