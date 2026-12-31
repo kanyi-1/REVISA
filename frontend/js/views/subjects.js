@@ -3,18 +3,18 @@ import { button, el, emptyState, errorState, loadingState } from '../ui.js';
 
 const iconText = (name) => name.trim().slice(0, 1).toUpperCase();
 
-const subjectCard = (subject, quizCount, index) => el('article', { className: `subject-card subject-tone-${index % 4}` }, [
-  el('div', { className: 'subject-art', 'aria-hidden': 'true' }, [
-    el('span', { className: 'subject-art-letter' }, iconText(subject.name)),
-    el('span', { className: 'subject-art-orbit' }),
-    el('span', { className: 'subject-art-dot' })
-  ]),
-  el('div', { className: 'subject-card-copy' }, [
-    el('p', { className: 'eyebrow' }, `${quizCount} ${quizCount === 1 ? 'quiz' : 'quizzes'}`),
-    el('h2', {}, subject.name),
-    el('p', { className: 'subject-description' }, subject.description || 'Build confidence one topic at a time.'),
-    el('a', { className: 'card-link', href: `#/subjects/${subject._id}` }, ['Explore subject', el('span', { 'aria-hidden': 'true' }, '↗')])
-  ])
+const subjectCard = (subject, quizCount, index) => el('a', {
+  className: `subject-book subject-book-${index % 4}`,
+  href: `#/subjects/${subject._id}`,
+  'aria-label': `${subject.name}. ${quizCount} ${quizCount === 1 ? 'quiz' : 'quizzes'}. Browse subject.`
+}, [
+  el('span', { className: 'book-topline', 'aria-hidden': 'true' }, 'REVISA · SUBJECT'),
+  el('span', { className: 'book-initial', 'aria-hidden': 'true' }, iconText(subject.name)),
+  el('span', { className: 'book-rule', 'aria-hidden': 'true' }),
+  el('h3', { className: 'book-name' }, subject.name),
+  subject.description ? el('span', { className: 'book-description' }, subject.description) : null,
+  el('span', { className: 'book-count' }, `${quizCount} ${quizCount === 1 ? 'quiz' : 'quizzes'}`),
+  el('span', { className: 'book-arrow', 'aria-hidden': 'true' }, '↗')
 ]);
 
 const quizRow = (quiz, index) => el('article', { className: 'quiz-row' }, [
@@ -42,19 +42,46 @@ const pageHeading = (subject = null) => el('header', { className: 'page-heading 
 
 export const renderSubjects = async ({ subjectId } = {}) => {
   const root = el('div');
-  root.append(loadingState('Finding your subjects…'));
-  try {
-    if (!subjectId) {
+  if (!subjectId) {
+    const browseButton = button('Browse subjects', { className: 'hero-browse', onClick: () => {
+      const target = document.querySelector('#subject-list');
+      target?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'start' });
+    } });
+    const bookList = el('div', { className: 'subject-grid', 'aria-label': 'Available subjects' });
+    root.append(
+      el('section', { className: 'subject-hero', 'aria-labelledby': 'subject-hero-title' }, [
+        el('div', { className: 'subject-hero-content' }, [
+          el('p', { className: 'hero-kicker' }, 'A little progress, every day'),
+          el('h1', { id: 'subject-hero-title' }, 'Choose a subject'),
+          el('p', { className: 'hero-subtitle' }, 'Pick a shelf and start revising.'),
+          browseButton
+        ])
+      ]),
+      el('section', { id: 'subject-list', className: 'subject-library', 'aria-labelledby': 'subject-list-title' }, [
+        el('div', { className: 'library-heading' }, [
+          el('div', {}, [el('p', { className: 'eyebrow' }, 'Your revision shelf'), el('h2', { id: 'subject-list-title' }, 'Browse subjects')]),
+          el('p', { className: 'muted library-note' }, 'Choose a book to see its quizzes.')
+        ]),
+        bookList
+      ])
+    );
+    bookList.replaceChildren(loadingState('Finding your subjects…'));
+    try {
       const result = await api('/subjects?limit=100', { authenticated: false });
       const counts = await Promise.all(result.items.map(async (subject) => {
         const quizzes = await api(`/quizzes?subject=${encodeURIComponent(subject._id)}&limit=1`, { authenticated: false });
         return quizzes.total;
       }));
-      root.replaceChildren(pageHeading());
-      if (!result.items.length) root.append(emptyState('No subjects yet', 'Your teacher has not published any subjects. Check back soon.'));
-      else root.append(el('section', { className: 'subject-grid', 'aria-label': 'Available subjects' }, result.items.map((subject, index) => subjectCard(subject, counts[index], index))));
-      return root;
+      if (!result.items.length) bookList.replaceChildren(emptyState('No subjects yet', 'Your teacher has not published any subjects. Check back soon.'));
+      else bookList.replaceChildren(...result.items.map((subject, index) => subjectCard(subject, counts[index], index)));
+    } catch (error) {
+      bookList.replaceChildren(errorState(error.message, () => window.dispatchEvent(new HashChangeEvent('hashchange'))));
     }
+    return root;
+  }
+
+  root.append(loadingState('Finding your subjects…'));
+  try {
     const [subject, quizResult] = await Promise.all([
       api(`/subjects/${subjectId}`, { authenticated: false }),
       api(`/quizzes?subject=${encodeURIComponent(subjectId)}&limit=100`, { authenticated: false })
