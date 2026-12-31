@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f4f2ea">
+    <meta name="description" content="Short quizzes and lessons to make revision feel manageable.">
+    <title>Revisa — revision that moves you forward</title>
+    <link rel="stylesheet" href="/css/normalize.css">
+    <link rel="stylesheet" href="/css/styles.css">
+    <script src="/config.js"></script>
+    <script type="module" src="/js/app.js"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">Skip to content</a>
+    <header class="site-header">
+      <div class="header-inner">
+        <a class="brand" href="#/subjects" aria-label="Revisa home">
+          <span class="brand-mark" aria-hidden="true">R</span>
+          <span>revisa<span class="brand-period">.</span></span>
+        </a>
+        <nav class="primary-nav" aria-label="Main navigation" id="primary-nav"></nav>
+        <div class="account-nav" id="account-nav"></div>
+      </div>
+    </header>
+    <main class="page-wrap" id="main-content" tabindex="-1">
+      <div class="page-content" id="app" aria-live="polite" aria-busy="true">
+        <div class="loading-block"><span class="loading-dot" aria-hidden="true"></span>Getting your revision space ready…</div>
+      </div>
+    </main>
+    <div class="toast-region" id="toast-region" aria-live="polite" aria-atomic="true"></div>
+    <footer class="site-footer">
+      <div class="footer-inner"><span class="footer-brand">revisa<span class="brand-period">.</span></span><span>Small steps add up.</span><span>© <span id="year"></span> Revisa</span></div>
+    </footer>
+  </body>
+</html>
